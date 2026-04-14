@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Chibi EFL Roulette</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --pink: #ffb6c1; --mint: #a0e7e5; --yellow: #ffd966;
+            --bg: #f3f6fb; --shadow: #c9d6e3;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+        
+        body, html { 
+            margin: 0; padding: 0; width: 100%; height: 100%; 
+            font-family: 'Fredoka', sans-serif; background-color: var(--bg); overflow: hidden;
+        }
+
+        .page {
+            display: none; width: 100%; height: 100%; position: absolute;
+            flex-direction: column; align-items: center; justify-content: center;
+            background-size: cover; background-position: center;
+        }
+        .active { display: flex; }
+
+        /* Page Backgrounds */
+        #homePage { background-image: url('home_page.png'); }
+        #partPage { background-image: url('part_page.png'); }
+        #gamePage { background-image: url('roulette_page.png'); }
+
+        /* Chibi Buttons */
+        .chibi-btn {
+            background: var(--pink); border: none; border-radius: 50px;
+            padding: 20px 60px; font-size: 2.5rem; color: white;
+            box-shadow: 0 10px 0 #e8a0ab, 0 15px 20px var(--shadow);
+            cursor: pointer; transition: transform 0.1s; position: relative;
+        }
+        .chibi-btn:active { transform: translateY(8px); box-shadow: 0 2px 0 #e8a0ab; }
+        .btn-mint { background: var(--mint); box-shadow: 0 10px 0 #89c7c5; }
+        .btn-yellow { background: var(--yellow); box-shadow: 0 10px 0 #e0bf5a; }
+
+        .nav-ui { position: absolute; top: 20px; left: 20px; display: flex; gap: 15px; z-index: 10; }
+        .small-btn { padding: 10px 25px; font-size: 1.2rem; border-radius: 30px; }
+
+        /* Roulette */
+        .game-container { position: relative; display: flex; flex-direction: column; align-items: center; }
+        .wheel-box { position: relative; width: 500px; height: 500px; margin-bottom: 30px; }
+        .pointer {
+            position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
+            width: 40px; height: 50px; background: #ff4757; clip-path: polygon(50% 100%, 0 0, 100% 0);
+            z-index: 5; filter: drop-shadow(0 4px 2px rgba(0,0,0,0.2));
+        }
+
+        /* Result Animation */
+        #resultDisplay {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0);
+            display: flex; gap: 20px; z-index: 20; pointer-events: none;
+        }
+        .result-img {
+            width: 150px; height: 150px; background: white; border-radius: 30px;
+            border: 8px solid var(--yellow); box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+            object-fit: contain; padding: 10px;
+        }
+
+        /* Question Bubble */
+        #questionPop {
+            background: white; padding: 30px 50px; border-radius: 60px;
+            font-size: 2.2rem; color: #444; border: 6px solid var(--mint);
+            box-shadow: 0 15px 0 var(--shadow); display: none;
+            text-align: center; max-width: 85%; margin-top: 20px;
+        }
+
+        /* Animations */
+        @keyframes popOut {
+            0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0; }
+            70% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        }
+        .animate-pop { animation: popOut 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        
+        .bounce-in { animation: bounceIn 0.5s ease forwards; }
+        @keyframes bounceIn {
+            0% { transform: translateY(50px) scale(0.5); opacity: 0; }
+            100% { transform: translateY(0) scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="homePage" class="page active">
+        <button class="chibi-btn" onclick="goTo('partPage')">START</button>
+    </div>
+
+    <div id="partPage" class="page">
+        <div class="nav-ui">
+            <button class="chibi-btn small-btn" onclick="goTo('homePage')">🏠 HOME</button>
+        </div>
+        <button class="chibi-btn btn-mint" onclick="initGame('A')">PLACES</button>
+        <button class="chibi-btn btn-yellow" onclick="initGame('B')">ACTIVITIES</button>
+    </div>
+
+    <div id="gamePage" class="page">
+        <div class="nav-ui">
+            <button class="chibi-btn small-btn btn-mint" onclick="goTo('partPage')">⬅️ BACK</button>
+            <button class="chibi-btn small-btn" onclick="goTo('homePage')">🏠 HOME</button>
+        </div>
+
+        <div class="game-container">
+            <div class="wheel-box">
+                <div class="pointer"></div>
+                <canvas id="wheel" width="500" height="500"></canvas>
+                <div id="resultDisplay">
+                    <img id="winnerImg" class="result-img" src="">
+                </div>
+            </div>
+            
+            <div id="questionPop"></div>
+            <button id="spinBtn" class="chibi-btn" style="margin-top:20px" onclick="startSpin()">SPIN</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('wheel');
+        const ctx = canvas.getContext('2d');
+        const imgCache = {};
+        let currentMode = 'A';
+        let rotation = 0;
+        let isSpinning = false;
+
+        const mapping = {
+            A: [
+                { src: 'home.png', text: 'at home' },
+                { src: 'restaurant.png', text: 'at the restaurant' },
+                { src: 'school.png', text: 'at school' },
+                { src: 'movie_theater.png', text: 'at the movie theater' },
+                { src: 'zoo.png', text: 'at the zoo' },
+                { src: 'mall.png', text: 'at the mall' }
+            ],
+            B: [
+                { src: 'visited.png', text: 'visited a friend' },
+                { src: 'played.png', text: 'played basketball' },
+                { src: 'walked.png', text: 'walked the dog' },
+                { src: 'listened.png', text: 'listened to music' },
+                { src: 'cleaned.png', text: 'cleaned the room' },
+                { src: 'watched.png', text: 'watched videos' }
+            ]
+        };
+
+        const colors = ['#ffb6c1', '#a0e7e5', '#ffd966', '#ffcfd2', '#b9fbc0', '#cfbaf0'];
+
+        function goTo(id) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            resetUI();
+        }
+
+        function resetUI() {
+            document.getElementById('resultDisplay').classList.remove('animate-pop');
+            document.getElementById('questionPop').style.display = 'none';
+            document.getElementById('spinBtn').style.display = 'block';
+        }
+
+        function initGame(mode) {
+            currentMode = mode;
+            // Preload images
+            mapping[mode].forEach(item => {
+                if(!imgCache[item.src]) {
+                    const img = new Image();
+                    img.src = item.src;
+                    imgCache[item.src] = img;
+                }
+            });
+            goTo('gamePage');
+            draw();
+        }
+
+        function draw() {
+            const items = mapping[currentMode];
+            const arc = (Math.PI * 2) / items.length;
+            ctx.clearRect(0,0,500,500);
+
+            items.forEach((item, i) => {
+                const angle = rotation + i * arc;
+                ctx.beginPath();
+                ctx.fillStyle = colors[i % colors.length];
+                ctx.moveTo(250,250);
+                ctx.arc(250,250,240, angle, angle + arc);
+                ctx.fill();
+                ctx.strokeStyle = 'white';
+                ctx.lineWidth = 4;
+                ctx.stroke();
+
+                // Draw Image in segment
+                const img = imgCache[item.src];
+                if(img && img.complete) {
+                    ctx.save();
+                    ctx.translate(250, 250);
+                    ctx.rotate(angle + arc/2);
+                    ctx.drawImage(img, 120, -35, 70, 70);
+                    ctx.restore();
+                }
+            });
+
+            // Glossy overlay
+            const grad = ctx.createRadialGradient(250,250,0,250,250,250);
+            grad.addColorStop(0, 'transparent');
+            grad.addColorStop(1, 'rgba(0,0,0,0.05)');
+            ctx.fillStyle = grad;
+            ctx.fill();
+        }
+
+        function startSpin() {
+            if(isSpinning) return;
+            resetUI();
+            isSpinning = true;
+            
+            const duration = 5000;
+            const extraSpins = (Math.random() * 5 + 8) * Math.PI * 2;
+            const startRotation = rotation;
+            const startTime = performance.now();
+
+            function animate(now) {
+                const elapsed = now - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const ease = 1 - Math.pow(1 - progress, 4); // Smooth Ease Out
+
+                rotation = startRotation + extraSpins * ease;
+                draw();
+
+                if(progress < 1) requestAnimationFrame(animate);
+                else {
+                    isSpinning = false;
+                    finishGame();
+                }
+            }
+            requestAnimationFrame(animate);
+        }
+
+        function finishGame() {
+            const items = mapping[currentMode];
+            const arc = (Math.PI * 2) / items.length;
+            const normalized = (rotation % (Math.PI * 2));
+            const pointer = (Math.PI * 1.5); // Pointer is at top
+            let idx = Math.floor((pointer - normalized) / arc);
+            while (idx < 0) idx += items.length;
+            idx = idx % items.length;
+
+            const win = items[idx];
+            
+            // 1. Show Pop Animation (The chosen image moves to center)
+            const resDisplay = document.getElementById('resultDisplay');
+            const winImg = document.getElementById('winnerImg');
+            winImg.src = win.src;
+            resDisplay.classList.add('animate-pop');
+
+            // 2. Determine Question Logic
+            const qBox = document.getElementById('questionPop');
+            const isTypeTwo = Math.random() > 0.5;
+            let question = "";
+
+            if(currentMode === 'A') {
+                if(!isTypeTwo) question = "Where were you yesterday?";
+                else {
+                    const rand = items[Math.floor(Math.random() * items.length)].text;
+                    question = `Were you ${rand} yesterday?`;
+                }
+            } else {
+                if(!isTypeTwo) question = "What did you do last night?";
+                else {
+                    const rand = items[Math.floor(Math.random() * items.length)].text;
+                    question = `Did you ${rand} last night?`;
+                }
+            }
+
+            // 3. Pop Question after delay
+            setTimeout(() => {
+                qBox.innerText = question;
+                qBox.style.display = 'block';
+                qBox.classList.add('bounce-in');
+                document.getElementById('spinBtn').style.display = 'block';
+            }, 700);
+        }
+
+        window.onload = () => draw();
+    </script>
+</body>
+</html>

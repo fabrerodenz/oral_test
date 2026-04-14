@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Chibi Learning Game - Ultra Edition</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --pink: #ffb6c1;
+            --mint: #a0e7e5;
+            --yellow: #ffd966;
+            --bg-color: #f3f6fb;
+            --shadow-color: #c9d6e3;
+            --white: #ffffff;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            font-family: 'Fredoka', sans-serif;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg-color);
+        }
+
+        .screen {
+            display: none;
+            width: 100%;
+            height: 100%;
+            background-size: cover;
+            background-position: center;
+            position: absolute;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .active { display: flex; }
+
+        #home-page { background-image: url('home_page.png'); }
+        #part-page { background-image: url('part_page.png'); }
+        #game-page { background-image: url('roulette_page.png'); }
+
+        /* --- CHIBI NEUMORPHIC BUTTONS --- */
+        .btn-chibi {
+            background: var(--pink);
+            border: none;
+            border-radius: 50px;
+            color: white;
+            padding: 25px 60px;
+            font-size: 2.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 12px 0 var(--shadow-color), 
+                        inset 0 -8px 10px rgba(0,0,0,0.1),
+                        inset 0 8px 10px rgba(255,255,255,0.4);
+            transition: all 0.1s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 10;
+        }
+
+        .btn-chibi:active {
+            transform: scale(0.92) translateY(8px);
+            box-shadow: 0 4px 0 var(--shadow-color), inset 0 -2px 5px rgba(0,0,0,0.1);
+        }
+
+        .btn-mint { background: var(--mint); }
+        .btn-yellow { background: var(--yellow); margin: 15px; }
+        .btn-small { padding: 12px 30px; font-size: 1.4rem; border-radius: 25px; box-shadow: 0 6px 0 var(--shadow-color); }
+
+        .top-nav { position: absolute; top: 20px; left: 20px; display: flex; gap: 15px; z-index: 100; }
+
+        /* --- GAME LAYOUT --- */
+        .game-layout {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            width: 100%;
+            padding-top: 40px;
+        }
+
+        /* BIG ROULETTE AREA */
+        .canvas-area {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 40px;
+            margin: 20px 0;
+        }
+
+        /* --- BIG RESULT DISPLAY --- */
+        .result-row {
+            display: none;
+            justify-content: center;
+            align-items: center;
+            gap: 30px;
+            margin-bottom: 20px;
+            z-index: 50;
+        }
+
+        .big-result-box {
+            background: white;
+            border: 8px solid var(--pink);
+            border-radius: 40px;
+            padding: 15px;
+            width: 180px;
+            height: 180px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 15px 0 var(--shadow-color), inset 0 0 20px rgba(0,0,0,0.05);
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .big-result-box img {
+            width: 140px;
+            height: 140px;
+            object-fit: contain;
+        }
+
+        /* --- QUESTION BUBBLE --- */
+        .question-bubble {
+            visibility: hidden;
+            background: white;
+            border-radius: 50px;
+            padding: 20px 60px;
+            font-size: 3rem;
+            color: #444;
+            border: 10px solid var(--mint);
+            box-shadow: 0 15px 0 var(--shadow-color);
+            margin-bottom: 30px;
+            text-align: center;
+            z-index: 40;
+        }
+
+        .pop-up {
+            visibility: visible;
+            animation: popIn 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.3) translateY(30px); opacity: 0; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+
+        #audio-toggle {
+            position: absolute; top: 20px; right: 20px;
+            width: 60px; height: 60px; border-radius: 50%;
+            background: white; border: none; font-size: 1.8rem;
+            box-shadow: 0 6px 0 var(--shadow-color); z-index: 100;
+        }
+
+        .wheel-container { position: relative; }
+        
+        /* CUTE POINTER */
+        .pointer-chibi {
+            position: absolute; top: -25px; left: 50%; transform: translateX(-50%);
+            width: 50px; height: 60px;
+            background: var(--pink);
+            clip-path: polygon(50% 100%, 0% 0%, 100% 0%);
+            z-index: 20;
+            filter: drop-shadow(0 5px 0 rgba(0,0,0,0.1));
+        }
+
+        /* SHADOWS FOR CANVAS */
+        canvas {
+            filter: drop-shadow(0 15px 0 var(--shadow-color));
+        }
+    </style>
+</head>
+<body>
+
+<button id="audio-toggle" onclick="toggleMusic()">🎵</button>
+
+<div id="home-page" class="screen active">
+    <button class="btn-chibi" onclick="navigate('part-page')">START</button>
+</div>
+
+<div id="part-page" class="screen">
+    <div class="top-nav">
+        <button class="btn-chibi btn-small" onclick="navigate('home-page')">HOME</button>
+    </div>
+    <button class="btn-chibi btn-yellow" onclick="startGame('A')">NUMBERS</button>
+    <button class="btn-chibi btn-mint" onclick="startGame('B')">ACTIONS</button>
+</div>
+
+<div id="game-page" class="screen">
+    <div class="top-nav">
+        <button class="btn-chibi btn-small" onclick="navigate('part-page')">BACK</button>
+        <button class="btn-chibi btn-small btn-yellow" onclick="navigate('home-page')">HOME</button>
+    </div>
+
+    <div class="game-layout">
+        <div id="result-row" class="result-row">
+            <div id="box-sub" class="big-result-box"></div>
+            <div id="box-verb" class="big-result-box"></div>
+        </div>
+
+        <div id="q-bubble" class="question-bubble"></div>
+
+        <div class="canvas-area" id="canvas-wrap"></div>
+        
+        <button id="spin-btn" class="btn-chibi btn-mint" onclick="handleSpin()">SPIN</button>
+    </div>
+</div>
+
+<audio id="bg-music" src="game_bg.mp3" loop></audio>
+
+<script>
+    const state = {
+        mode: 'A',
+        isSpinning: false,
+        images: {},
+        music: false
+    };
+
+    const assets = {
+        subjects: ['I.png', 'she.png', 'he.png'],
+        verbs: ['drinking.png', 'eating.png', 'reading.png', 'sleeping.png', 'writing.png', 'running.png', 'swimming.png']
+    };
+
+    // Preload Images
+    [...assets.subjects, ...assets.verbs].forEach(src => {
+        const img = new Image(); img.src = src; state.images[src] = img;
+    });
+
+    function navigate(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        document.getElementById('q-bubble').classList.remove('pop-up');
+        document.getElementById('result-row').style.display = 'none';
+        state.isSpinning = false;
+    }
+
+    function toggleMusic() {
+        const m = document.getElementById('bg-music');
+        state.music = !state.music;
+        state.music ? m.play() : m.pause();
+        document.getElementById('audio-toggle').innerText = state.music ? '🎵' : '🔇';
+    }
+
+    function startGame(mode) {
+        state.mode = mode;
+        const wrap = document.getElementById('canvas-wrap');
+        wrap.innerHTML = '';
+        
+        if (mode === 'A') {
+            wrap.innerHTML = '<canvas id="clock" width="550" height="550"></canvas>';
+            drawClock(0, 0);
+        } else {
+            // VERY BIG ROULETTES
+            wrap.innerHTML = `
+                <div class="wheel-container">
+                    <div class="pointer-chibi"></div>
+                    <canvas id="wheelSub" width="380" height="380"></canvas>
+                </div>
+                <div class="wheel-container">
+                    <div class="pointer-chibi"></div>
+                    <canvas id="wheelVerb" width="480" height="480"></canvas>
+                </div>`;
+            drawWheel('wheelSub', assets.subjects, 0);
+            drawWheel('wheelVerb', assets.verbs, 0);
+        }
+        navigate('game-page');
+    }
+
+    function drawClock(h, m) {
+        const canvas = document.getElementById('clock');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const r = 275;
+        ctx.clearRect(0,0,550,550);
+        ctx.translate(r,r);
+        
+        // Glossy Face
+        ctx.beginPath(); ctx.arc(0,0,r-15,0,Math.PI*2);
+        ctx.fillStyle='white'; ctx.fill();
+        ctx.strokeStyle= '#a0e7e5'; ctx.lineWidth=18; ctx.stroke();
+
+        // Inner Circle
+        ctx.beginPath(); ctx.arc(0,0,r-30,0,Math.PI*2);
+        ctx.strokeStyle= 'rgba(160,231,229, 0.3)'; ctx.lineWidth=4; ctx.stroke();
+
+        // Numbers
+        ctx.fillStyle='#444'; ctx.font='bold 44px Fredoka'; ctx.textAlign='center'; ctx.textBaseline='middle';
+        for(let i=1; i<=12; i++){
+            let a = (i*30-90)*Math.PI/180;
+            ctx.fillText(i, Math.cos(a)*(r-75), Math.sin(a)*(r-75));
+        }
+
+        // Minutes
+        ctx.font='20px Fredoka'; ctx.fillStyle='#bbb';
+        for(let i=0; i<60; i+=5){
+            let a = (i*6-90)*Math.PI/180;
+            ctx.fillText(i, Math.cos(a)*(r-35), Math.sin(a)*(r-35));
+        }
+
+        // Hands
+        const hAng = (h * 30 + (m / 60) * 30 - 90) * Math.PI/180;
+        const mAng = (m * 6 - 90) * Math.PI/180;
+
+        ctx.lineCap='round';
+        
+        // Minute Hand
+        ctx.strokeStyle='#444'; ctx.lineWidth=10;
+        ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(Math.cos(mAng)*(r-90), Math.sin(mAng)*(r-90)); ctx.stroke();
+        
+        // Hour Hand
+        ctx.strokeStyle='#ffb6c1'; ctx.lineWidth=20;
+        ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(Math.cos(hAng)*(r-160), Math.sin(hAng)*(r-160)); ctx.stroke();
+
+        // Cap
+        ctx.beginPath(); ctx.arc(0,0,15,0,Math.PI*2); ctx.fillStyle='#444'; ctx.fill();
+
+        ctx.translate(-r,-r);
+    }
+
+    function drawWheel(id, items, rot) {
+        const canvas = document.getElementById(id);
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const r = canvas.width/2;
+        const arc = (Math.PI*2)/items.length;
+
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+        ctx.save(); ctx.translate(r,r); ctx.rotate(rot - Math.PI/2);
+        
+        items.forEach((item, i) => {
+            ctx.beginPath(); 
+            ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#fdfdfd';
+            ctx.moveTo(0,0); ctx.arc(0,0,r-15, i*arc, (i+1)*arc); ctx.fill();
+            
+            ctx.strokeStyle='#eee'; ctx.lineWidth=2; ctx.stroke();
+
+            ctx.save(); 
+            ctx.rotate(i*arc + arc/2);
+            const img = state.images[item];
+            if(img && img.complete) {
+                // Large Icons inside wheel
+                ctx.drawImage(img, r*0.45, -40, 80, 80);
+            }
+            ctx.restore();
+        });
+        
+        ctx.restore();
+        
+        // Outer Border (Neumorphic)
+        ctx.beginPath(); ctx.arc(r,r,r-10,0,Math.PI*2);
+        ctx.strokeStyle= id==='wheelSub' ? '#ffd966' : '#a0e7e5';
+        ctx.lineWidth=15; ctx.stroke();
+    }
+
+    function handleSpin() {
+        if (state.isSpinning) return;
+        state.isSpinning = true;
+        
+        // Hide UI
+        document.getElementById('q-bubble').classList.remove('pop-up');
+        document.getElementById('result-row').style.display = 'none';
+
+        const duration = 5000;
+        const start = performance.now();
+        const randH = Math.floor(Math.random()*12);
+        const randM = Math.floor(Math.random()*12)*5;
+        const targetRotSub = Math.PI*2*8 + Math.random()*Math.PI*2;
+        const targetRotVerb = Math.PI*2*10 + Math.random()*Math.PI*2;
+
+        function frame(now) {
+            const t = Math.min((now - start)/duration, 1);
+            const ease = 1 - Math.pow(1 - t, 4);
+
+            if (state.mode === 'A') {
+                drawClock(ease * (360*4/30) + randH, ease * (360*12*4/6) + randM);
+            } else {
+                drawWheel('wheelSub', assets.subjects, ease * targetRotSub);
+                drawWheel('wheelVerb', assets.verbs, ease * targetRotVerb);
+            }
+
+            if (t < 1) requestAnimationFrame(frame);
+            else finish(targetRotSub, targetRotVerb);
+        }
+        requestAnimationFrame(frame);
+    }
+
+    function finish(rS, rV) {
+        state.isSpinning = false;
+        const bubble = document.getElementById('q-bubble');
+        const resRow = document.getElementById('result-row');
+        
+        bubble.classList.add('pop-up');
+
+        if (state.mode === 'A') {
+            bubble.innerText = "What time is it?";
+        } else {
+            const sub = getRes(rS, assets.subjects);
+            const verb = getRes(rV, assets.verbs);
+            
+            // Show BIG chosen pictures horizontally
+            resRow.style.display = 'flex';
+            document.getElementById('box-sub').innerHTML = `<img src="${sub}">`;
+            document.getElementById('box-verb').innerHTML = `<img src="${verb}">`;
+
+            if (sub === 'I.png') bubble.innerText = "What are you doing?";
+            else {
+                let name = sub.replace('.png','');
+                bubble.innerText = `What is ${name} doing?`;
+            }
+        }
+    }
+
+    function getRes(rot, list) {
+        const norm = (rot % (Math.PI*2));
+        const idx = Math.floor(list.length - (norm/(Math.PI*2)) * list.length) % list.length;
+        return list[idx];
+    }
+</script>
+</body>
+</html>

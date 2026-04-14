@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Class Observation - Lesson Hub</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --shadow-light: rgba(255, 255, 255, 0.8);
+            --shadow-dark: rgba(0, 0, 0, 0.2);
+            --gloss: rgba(255, 255, 255, 0.3);
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Fredoka', sans-serif;
+            background-color: #000;
+        }
+
+        /* Full Screen Background */
+        #home-screen {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: url('master_home_page.png') no-repeat center center;
+            background-size: cover;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end; /* Push buttons to bottom half */
+            align-items: flex-start;  /* Align buttons to left side */
+            padding-left: 50px;
+            padding-bottom: 50px;
+            z-index: 10;
+        }
+
+        /* Button Container */
+        .button-group {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            height: 50%; /* Starts from middle */
+            justify-content: center;
+        }
+
+        /* 3D Glossy Neumorphic Button */
+        .btn-grade {
+            width: 300px;
+            height: 90px;
+            font-size: 2.5rem;
+            font-family: 'Fredoka', sans-serif;
+            font-weight: 700;
+            cursor: pointer;
+            border: none;
+            border-radius: 25px;
+            color: #333;
+            text-shadow: 1px 1px 2px white;
+            
+            /* 3D Effect */
+            background: linear-gradient(145deg, #ffffff, #e6e6e6);
+            box-shadow: 10px 10px 20px var(--shadow-dark), 
+                        -5px -5px 15px var(--shadow-light),
+                        inset 0px 5px 10px var(--gloss);
+            
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.1s ease;
+        }
+
+        /* Active state for Touch/Click (No hover) */
+        .btn-grade:active {
+            transform: scale(0.95);
+            box-shadow: inset 5px 5px 10px var(--shadow-dark), 
+                        inset -5px -5px 10px var(--shadow-light);
+        }
+
+        /* Floating Navigation Controls */
+        .nav-controls {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            display: flex;
+            gap: 15px;
+        }
+
+        .control-btn {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            border: 4px solid white;
+            background: #ffcc00;
+            font-size: 1.5rem;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Activity Container (The Frame) */
+        #activity-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border: none;
+            display: none; /* Hidden by default */
+            z-index: 5;
+        }
+
+        .show { display: block !important; }
+        .hide { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div class="nav-controls">
+        <button class="control-btn" onclick="goHome()">🏠</button>
+        <button class="control-btn" onclick="toggleFullScreen()">⛶</button>
+    </div>
+
+    <div id="home-screen">
+        <div class="button-group">
+            <button class="btn-grade" onclick="loadActivity('Grade 4/G4.html')">GRADE 4</button>
+            <button class="btn-grade" onclick="loadActivity('Grade 5/G5.html')">GRADE 5</button>
+            <button class="btn-grade" onclick="loadActivity('Grade 6/G6.html')">GRADE 6</button>
+        </div>
+    </div>
+
+    <iframe id="activity-container" src=""></iframe>
+
+    <script>
+        const home = document.getElementById('home-screen');
+        const frame = document.getElementById('activity-container');
+
+        // Function to load the grade-specific HTML files
+        function loadActivity(url) {
+            frame.src = url;
+            frame.classList.add('show');
+            home.classList.add('hide');
+        }
+
+        // Function to return to the main menu
+        function goHome() {
+            frame.src = ""; // Stop any audio/video playing in the iframe
+            frame.classList.remove('show');
+            home.classList.remove('hide');
+        }
+
+        // Fullscreen Toggle
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => {
+                    console.log(`Error: ${err.message}`);
+                });
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                }
+            }
+        }
+
+        // Prevent unwanted iPad zooming on double-tap
+        document.addEventListener('touchstart', function (event) {
+            if (event.touches.length > 1) {
+                event.preventDefault();
+            }
+        }, { passive: false });
+    </script>
+</body>
+</html>
